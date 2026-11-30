@@ -1,9 +1,33 @@
 {
-  "play_opening": true,
+  "play_opening": false,
   "tutorial_kills": 4,
   "tutorial_attack_rate": 3,
   "tutorial_hp_rate": 4,
   "steps": [
+    {
+      "tier": "DAILY",
+      "goal": "HUNT",
+      "monster": 1,
+      "count": [
+        3,
+        3
+      ],
+      "level": 2,
+      "reward": {
+        "gold": 80,
+        "exp": 120,
+        "trace": 1
+      },
+      "title": "첫 의뢰",
+      "desc": "성문 앞을 서성이는 타락자 셋을 베고 게시판에 보고해라",
+      "intro": [
+        "당신은 하르벤 모험가 길드의 신참 용병이다.",
+        "길드장 — 칼은 가방에 있다. 성문 앞 타락자 셋부터 베어 와라."
+      ],
+      "outro": [
+        "길드장 — 칼은 쥘 줄 아는군. 이제 진짜 일이다."
+      ]
+    },
     {
       "tier": "NORMAL",
       "goal": "HUNT",
@@ -112,9 +136,11 @@
         "놈은 왕관을 쓴 그림자의 이름을 알고 있다."
       ],
       "outro": [
-        "기사단장이 쓰러지며 웃었다 — 군단장께서... 이미 너를 보고 계신다."
+        "기사단장이 쓰러지며 웃었다 — 군단장께서... 이미 너를 보고 계신다.",
+        "어느 먼 왕국에 그림자 군단과 인간의 왕국이 함께 쳐들어왔다.",
+        "그 왕은 그림자의 왕과 계약해 침공한 자들을 모두 도륙냈다.",
+        "그가 제1군단장, 망국의 왕이다."
       ],
-      "cinematic": "legion_hint",
       "reveal": "legion_throne"
     },
     {

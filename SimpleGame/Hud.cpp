@@ -478,7 +478,8 @@ namespace
 
 	void DrawIntroHint(Renderer* renderer)
 	{
-		if (g_time > INTRO_HINT_SEC)
+		// 첫 의뢰 안내 칸이 같은 조작을 더 자세히 띄운다
+		if (g_time > INTRO_HINT_SEC || IsStoryGuideShown())
 		{
 			return;
 		}

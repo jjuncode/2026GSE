@@ -17,6 +17,7 @@
 #include "ZoneGen.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iostream>
 #include <vector>
@@ -29,6 +30,9 @@ namespace
 	constexpr int32 STATE_FALL = 3;	// 최강자의 죽음
 	constexpr int32 STATE_PRESENT = 4;	// 수백 년 뒤. 메인 퀘스트
 	constexpr int32 STATE_SCENE = 5;	// 메인 퀘스트 사이 컷신
+	constexpr int32 STATE_BEGIN = 6;	// 컷신 없이 시작. 첫 틱에 첫 의뢰
+
+	constexpr int32 STEP_TUTORIAL = 0;	// 첫 메인 퀘스트가 튜토리얼
 
 	const float PI = 3.14159265f;
 	const float TUTORIAL_RING = 4.5f;
@@ -107,7 +111,7 @@ namespace
 		std::cout << "[ Story - StartTutorial ] : monsters " << g_tutorial_monsters.size() << "\n";
 	}
 
-	void StartPresent()
+	void StartPresent(int32 first_step)
 	{
 		g_state = STATE_PRESENT;
 
@@ -123,7 +127,20 @@ namespace
 		}
 
 		g_tutorial_monsters.clear();
-		StartStoryQuest(0);
+		StartStoryQuest(first_step);
+	}
+
+	const Quest* FindTutorialQuest()
+	{
+		for (const Quest& quest : GetActiveQuests())
+		{
+			if (quest.is_story && quest.story_step == STEP_TUTORIAL)
+			{
+				return &quest;
+			}
+		}
+
+		return nullptr;
 	}
 }
 
@@ -131,7 +148,8 @@ void InitStory()
 {
 	if (GetStoryConfig().play_opening == false)
 	{
-		SkipStoryOpening();
+		// 첫 틱까지 미룬다. 시험 장치가 그 사이에 첫 의뢰까지 건너뛴다
+		g_state = STATE_BEGIN;
 		return;
 	}
 
@@ -152,7 +170,7 @@ void SkipStoryOpening()
 		return;
 	}
 
-	StartPresent();
+	StartPresent(STEP_TUTORIAL + 1);
 }
 
 void UpdateStory(float real_seconds)
@@ -161,6 +179,11 @@ void UpdateStory(float real_seconds)
 
 	switch (g_state)
 	{
+		case STATE_BEGIN:
+		{
+			StartPresent(STEP_TUTORIAL);
+			break;
+		}
 		case STATE_OPENING:
 		{
 			if (finished == "opening")
@@ -198,7 +221,8 @@ void UpdateStory(float real_seconds)
 		{
 			if (finished == "knight_fall")
 			{
-				StartPresent();
+				// 최강자로 조작을 이미 익혔다
+				StartPresent(STEP_TUTORIAL + 1);
 			}
 
 			break;
@@ -256,21 +280,83 @@ void OnStoryStepReported(int32 step)
 	StartStoryQuest(g_next_step);
 }
 
+bool IsStoryGuideShown()
+{
+	if (IsCinematicPlaying())
+	{
+		return false;
+	}
+
+	return g_state == STATE_TUTORIAL || FindTutorialQuest() != nullptr;
+}
+
 void DrawStoryOverlay(Renderer* renderer)
 {
-	if (g_state != STATE_TUTORIAL || IsCinematicPlaying())
+	if (IsStoryGuideShown() == false)
 	{
 		return;
 	}
 
-	const int32 total = static_cast<int32>(g_tutorial_monsters.size());
-	const int32 killed = total - CountAlive();
-	const float top = static_cast<float>(WINDOW_SIZE_Y) * 0.5f - 90.f;
+	std::wstring goal;
+	if (g_state == STATE_TUTORIAL)
+	{
+		const int32 total = static_cast<int32>(g_tutorial_monsters.size());
+		const int32 killed = total - CountAlive();
+		goal = L"최강자  —  그림자 괴물 처치  " + std::to_wstring(killed) + L" / " + std::to_wstring(total);
+	}
+	else
+	{
+		const Quest* quest = FindTutorialQuest();
+		goal = quest->title + L" — " + DescribeQuestGoal(*quest, true);
+		if (quest->state == QUEST_STATE_DONE)
+		{
+			// 보고는 게시판 앞 F 뿐이다. 처음엔 이걸 모른다
+			goal = quest->title + L" — 게시판에서 F 로 보고";
+		}
+	}
 
-	renderer->DrawSolidBox(0.f, top - 40.f, 560.f, 104.f, 0.02f, 0.01f, 0.03f, 0.6f);
-	DrawStringOutline(renderer, L"최강자  —  그림자 괴물 처치  " + std::to_wstring(killed) + L" / " + std::to_wstring(total), 0.f, top, TEXT_ALIGN_CENTER, 1, 1.f, 0.85f, 0.45f, 1.f);
-	DrawStringShadow(renderer, L"WASD 이동   좌클릭 베기   우클릭 패링 ( 칼날이 번쩍일 때 )", 0.f, top - 34.f, TEXT_ALIGN_CENTER, 0.85f, 0.8f, 0.7f, 1.f);
-	DrawStringShadow(renderer, L"Space 대쉬   Shift 구르기   패링하면 스킬 쿨이 줄어든다", 0.f, top - 60.f, TEXT_ALIGN_CENTER, 0.7f, 0.66f, 0.58f, 1.f);
+	const std::array<std::wstring, 6> lines =
+	{
+		L"WASD 이동   좌클릭 베기",
+		L"Space 대쉬   Shift 구르기",
+		L"우클릭 패링 ( 길게 누르면 가드 )",
+		L"칼날이 번쩍일 때 패링, 쿨 감소",
+		L"금빛 길이 목적지로 이끈다",
+		L"F 줍기 · 보고   H 조작 전체",
+	};
+
+	// 왼쪽 위. 가운데 위 460 폭은 마을 이름 배너 자리라 그 앞에서 끝나게 줄을 짧게 끊었다
+	const float padding = 14.f;
+	const float title_gap = 34.f;
+	const float line_gap = 26.f;
+	const float left = -static_cast<float>(WINDOW_SIZE_X) * 0.5f + 16.f;
+	const float top = static_cast<float>(WINDOW_SIZE_Y) * 0.5f - 16.f;
+
+	float width = MeasureString(goal);
+	for (const std::wstring& line : lines)
+	{
+		width = std::max(width, MeasureString(line));
+	}
+
+	const float height = padding * 2.f + title_gap + line_gap * static_cast<float>(lines.size() - 1) + GetLineHeight();
+	renderer->DrawSolidBox(left + width * 0.5f + padding, top - height * 0.5f, width + padding * 2.f, height, 0.02f, 0.01f, 0.03f, 0.6f);
+
+	const float text_x = left + padding;
+	float y = top - padding;
+	DrawStringOutline(renderer, goal, text_x, y, TEXT_ALIGN_LEFT, 1, 1.f, 0.85f, 0.45f, 1.f);
+	y -= title_gap;
+
+	for (size_t index = 0; index < lines.size(); ++index)
+	{
+		float bright = 0.85f;
+		if (index >= 3)
+		{
+			bright = 0.7f;
+		}
+
+		DrawStringShadow(renderer, lines[index], text_x, y, TEXT_ALIGN_LEFT, bright, bright * 0.94f, bright * 0.83f, 1.f);
+		y -= line_gap;
+	}
 }
 
 bool IsStoryTutorial()

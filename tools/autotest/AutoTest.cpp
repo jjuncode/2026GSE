@@ -1395,7 +1395,7 @@ void UpdateAutoTest(float real_seconds)
 
 	if (g_mode == "story")
 	{
-		// 시작 컷신을 그대로 보고, 튜토리얼은 자동 전투로 넘기고, 최강자의 죽음과 메인 퀘스트까지
+		// play_opening 을 켜면 시작 컷신을 그대로 보고, 튜토리얼은 자동 전투로 넘기고, 최강자의 죽음과 메인 퀘스트까지
 		Player& player = MutablePlayer();
 
 		if (IsStoryTutorial())
@@ -1416,12 +1416,34 @@ void UpdateAutoTest(float real_seconds)
 			}
 		}
 
-		// 지금으로 넘어온 뒤엔 메인 퀘스트 다섯째 단계를 넘긴 것처럼 흘려 군단장 암시 컷신을 본다
+		// 첫 의뢰 - 안내 칸을 본 뒤 타락자 셋을 벤 것처럼 흘리고 성채 게시판에 보고한다
+		static int32 s_tutorial_kills = 0;
+		if (s_tutorial_kills < 3 && g_time > 6.f + static_cast<float>(s_tutorial_kills))
+		{
+			s_tutorial_kills += 1;
+			NotifyQuestKill(MONSTER_BLIGHTED, false, false, 2);
+		}
+
+		static bool s_reported = false;
+		if (s_reported == false && g_time > 11.f)
+		{
+			s_reported = true;
+			ReportQuestsAt(ZONE_CITADEL);
+		}
+
+		// 기사단장 단계를 넘긴 것처럼 흘려 군단장 자막 · 옥좌 입구 배너 · 레이드 단계를 본다. 단계 번호는 데이터 순서라 여는 입구로 찾는다
 		static bool s_hint_started = false;
-		if (s_hint_started == false && GetActiveQuests().empty() == false && g_time > 92.f)
+		if (s_hint_started == false && GetActiveQuests().empty() == false && g_time > 18.f)
 		{
 			s_hint_started = true;
-			OnStoryStepReported(4);
+			const std::vector<StoryStep>& steps = GetStorySteps();
+			for (size_t index = 0; index < steps.size(); ++index)
+			{
+				if (steps[index].reveal == "legion_throne")
+				{
+					OnStoryStepReported(static_cast<int32>(index));
+				}
+			}
 		}
 
 		g_gallery_timer -= real_seconds;
