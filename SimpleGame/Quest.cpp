@@ -10,7 +10,7 @@
 #include "Monster.h"
 #include "NavGrid.h"
 #include "Player.h"
-#include "Cinematic.h"
+#include "Narration.h"
 #include "Rank.h"
 #include "Renderer.h"
 #include "Story.h"

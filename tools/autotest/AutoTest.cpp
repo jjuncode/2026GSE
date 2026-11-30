@@ -1395,26 +1395,7 @@ void UpdateAutoTest(float real_seconds)
 
 	if (g_mode == "story")
 	{
-		// play_opening 을 켜면 시작 컷신을 그대로 보고, 튜토리얼은 자동 전투로 넘기고, 최강자의 죽음과 메인 퀘스트까지
-		Player& player = MutablePlayer();
-
-		if (IsStoryTutorial())
-		{
-			UpdateCombat(real_seconds);
-
-			float distance = 0.f;
-			Creature* target = FindNearestMonster(&distance);
-			if (target != nullptr && distance > 1.8f && distance < 12.f && player.m_action == ACTION_NORMAL)
-			{
-				const float delta_x = GetTileDistanceX(player.m_pos, target->m_pos);
-				const float delta_y = GetTileDistanceY(player.m_pos, target->m_pos);
-				SetPlayerMoveInput(delta_x - delta_y, -(delta_x + delta_y) * 0.5f);
-			}
-			else if (target != nullptr && distance <= 2.4f && target->IsAttacking() == false && player.m_action == ACTION_NORMAL)
-			{
-				PressPlayerAttack();
-			}
-		}
+		const Player& player = GetPlayer();
 
 		// 첫 의뢰 - 안내 칸을 본 뒤 타락자 셋을 벤 것처럼 흘리고 성채 게시판에 보고한다
 		static int32 s_tutorial_kills = 0;
@@ -1457,7 +1438,7 @@ void UpdateAutoTest(float real_seconds)
 		if (g_log_timer <= 0.f)
 		{
 			g_log_timer = 2.f;
-			std::cout << "[ AutoTest ] : t " << g_time << " tutorial " << IsStoryTutorial() << " hp " << player.m_hp << " / " << player.m_stat.max_hp
+			std::cout << "[ AutoTest ] : t " << g_time << " weapon " << player.HasWeapon() << " hp " << player.m_hp << " / " << player.m_stat.max_hp
 				<< " atk " << player.m_stat.attack << " quests " << GetActiveQuests().size() << "\n";
 		}
 

@@ -39,9 +39,7 @@ namespace
 	std::vector<QuestTemplate> g_quest_templates;
 	RankConfig g_rank_config;
 	std::vector<InstanceData> g_instances;
-	std::vector<CinematicData> g_cinematics;
 	std::vector<StoryStep> g_story_steps;
-	StoryConfig g_story_config;
 	std::vector<CardData> g_cards;
 	std::vector<int32> g_card_level_copies = { 1, 3, 6 };
 	SkillStoneConfig g_skill_stone;
@@ -1140,22 +1138,6 @@ namespace
 		}
 	}
 
-	std::array<float, 3> ReadColor(const Json& node, const char* key, const std::array<float, 3>& fallback)
-	{
-		if (node.contains(key) == false || node[key].is_array() == false || node[key].size() != 3)
-		{
-			return fallback;
-		}
-
-		std::array<float, 3> color = fallback;
-		for (size_t index = 0; index < 3; ++index)
-		{
-			color[index] = node[key][index].get<float>();
-		}
-
-		return color;
-	}
-
 	std::vector<std::wstring> ReadWideArray(const Json& node, const char* key)
 	{
 		std::vector<std::wstring> lines;
@@ -1172,62 +1154,6 @@ namespace
 		return lines;
 	}
 
-	void LoadCinematics()
-	{
-		Json root;
-		if (ReadJson("CinematicData.json", &root) == false || root.contains("cinematics") == false)
-		{
-			return;
-		}
-
-		for (const Json& entry : root["cinematics"])
-		{
-			CinematicData cinematic;
-			cinematic.id = ReadString(entry, "id");
-			cinematic.anchor = ReadString(entry, "anchor");
-			cinematic.hide_player = entry.value("hide_player", false);
-
-			for (const Json& step_node : entry["steps"])
-			{
-				CineStep step;
-				step.time = ReadFloat(step_node, "t", 0.f);
-				step.type = ReadString(step_node, "type");
-				step.actor = ReadInt(step_node, "actor", -1);
-				step.target = ReadInt(step_node, "target", -1);
-				step.sheet = ReadString(step_node, "sheet");
-				step.anim = ReadString(step_node, "anim");
-				step.style = ReadString(step_node, "style");
-				step.sound = ReadString(step_node, "sound");
-				step.x = ReadFloat(step_node, "x", 0.f);
-				step.y = ReadFloat(step_node, "y", 0.f);
-				step.duration = ReadFloat(step_node, "dur", 0.f);
-				step.from = ReadFloat(step_node, "from", 0.f);
-				step.to = ReadFloat(step_node, "to", 1.f);	// spawn 의 처음 투명도도 이 칸. 안 적으면 다 보인다
-				step.scale = ReadFloat(step_node, "scale", 1.f);
-				step.color = ReadColor(step_node, "color", step.color);
-				step.flag = step_node.value("on", false);
-				step.text = Utf8ToWide(ReadString(step_node, "text"));
-				step.sub = Utf8ToWide(ReadString(step_node, "sub"));
-				step.speaker = Utf8ToWide(ReadString(step_node, "speaker"));
-
-				const std::array<float, 3> face = ReadColor(step_node, "face", { 1.f, 0.f, 0.f });
-				step.face_x = face[0];
-				step.face_y = face[1];
-
-				cinematic.length = std::max(cinematic.length, step.time + step.duration);
-				cinematic.steps.push_back(step);
-			}
-
-			std::sort(cinematic.steps.begin(), cinematic.steps.end(),
-				[](const CineStep& left, const CineStep& right)
-				{
-					return left.time < right.time;
-				});
-
-			g_cinematics.push_back(cinematic);
-		}
-	}
-
 	void LoadStory()
 	{
 		Json root;
@@ -1235,11 +1161,6 @@ namespace
 		{
 			return;
 		}
-
-		g_story_config.play_opening = root.value("play_opening", true);
-		g_story_config.tutorial_kills = ReadInt(root, "tutorial_kills", g_story_config.tutorial_kills);
-		g_story_config.tutorial_attack_rate = ReadInt(root, "tutorial_attack_rate", g_story_config.tutorial_attack_rate);
-		g_story_config.tutorial_hp_rate = ReadInt(root, "tutorial_hp_rate", g_story_config.tutorial_hp_rate);
 
 		if (root.contains("steps") == false || root["steps"].is_array() == false)
 		{
@@ -1252,7 +1173,6 @@ namespace
 			step.quest = ReadQuestTemplate(entry);
 			step.intro = ReadWideArray(entry, "intro");
 			step.outro = ReadWideArray(entry, "outro");
-			step.cinematic = ReadString(entry, "cinematic");
 			step.reveal = ReadString(entry, "reveal");
 			g_story_steps.push_back(step);
 		}
@@ -1424,7 +1344,6 @@ bool LoadGameData()
 	LoadQuests();
 	LoadRanks();
 	LoadInstances();
-	LoadCinematics();
 	LoadStory();
 	LoadCards();
 	LoadSkillStones();
@@ -1518,27 +1437,9 @@ const std::vector<InstanceData>& GetInstanceDatas()
 	return g_instances;
 }
 
-const CinematicData* FindCinematic(const std::string& id)
-{
-	for (const CinematicData& cinematic : g_cinematics)
-	{
-		if (cinematic.id == id)
-		{
-			return &cinematic;
-		}
-	}
-
-	return nullptr;
-}
-
 const std::vector<StoryStep>& GetStorySteps()
 {
 	return g_story_steps;
-}
-
-const StoryConfig& GetStoryConfig()
-{
-	return g_story_config;
 }
 
 const std::vector<CardData>& GetCardDatas()

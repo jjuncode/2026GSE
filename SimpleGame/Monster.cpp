@@ -839,7 +839,7 @@ namespace
 		int32 best_npc = -1;
 
 		// 마을 안은 몬스터가 손대지 못하는 곳이다. 마을이 일곱이라 이 규칙 없이는 주민이 경계에서 몰살된다.
-		// 던전 · 튜토리얼 몬스터는 플레이어만 노리고 이 규칙을 안 따른다 ( 튜토리얼은 성채 광장에서 싸운다 )
+		// 던전 몬스터는 플레이어만 노리고 이 규칙을 안 따른다
 		if (IsPlayerDead() == false && (m_instanced || GetVillageAt(GetPlayer().m_pos) < 0))
 		{
 			const float distance = DistanceBetween(m_pos, GetPlayer().m_pos);

@@ -69,7 +69,7 @@
     <ClInclude Include="Story.h">
       <Filter>헤더 파일</Filter>
     </ClInclude>
-    <ClInclude Include="Cinematic.h">
+    <ClInclude Include="Narration.h">
       <Filter>헤더 파일</Filter>
     </ClInclude>
     <ClInclude Include="Instance.h">
@@ -257,7 +257,7 @@
     <ClCompile Include="Story.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
-    <ClCompile Include="Cinematic.cpp">
+    <ClCompile Include="Narration.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
     <ClCompile Include="Instance.cpp">
