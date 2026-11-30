@@ -11,6 +11,8 @@ but WITHOUT ANY WARRANTY.
 #include "stdafx.h"
 #include <iostream>
 #include <cmath>
+#include <array>
+#include <string>
 #include "Dependencies\glew.h"
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -529,10 +531,58 @@ void GlfwError(int32 code, const char* description)
 	std::cout << "[ SimpleGame - GlfwError ] : " << code << " " << description << "\n";
 }
 
+// exe 를 탐색기에서 바로 띄우면 작업 폴더가 x64/Release 라 Data · Shaders 를 못 찾는다
+static void MoveToAssetRoot()
+{
+	// VS 디버거 · 시험 장치는 이미 SimpleGame/ 에서 띄운다
+	if (GetFileAttributesW(L"Data\\Game.config.json") != INVALID_FILE_ATTRIBUTES)
+	{
+		return;
+	}
+
+	// 한글 경로라 W 판. A 판은 시스템 코드 페이지에 따라 깨진다
+	std::wstring exe_path(1024, L'\0');
+	const DWORD length = GetModuleFileNameW(nullptr, &exe_path[0], static_cast<DWORD>(exe_path.size()));
+	if (length == 0 || length >= exe_path.size())
+	{
+		std::cout << "[ SimpleGame - MoveToAssetRoot ] : exe path unavailable\n";
+		return;
+	}
+
+	exe_path.resize(length);
+	const std::wstring exe_dir = exe_path.substr(0, exe_path.find_last_of(L"\\/") + 1);
+
+	// exe 옆 / x64 구성 폴더에서 두 칸 위 / Win32 구성 폴더에서 한 칸 위
+	const std::array<const wchar_t*, 3> candidates = { L"", L"..\\..\\SimpleGame\\", L"..\\SimpleGame\\" };
+	for (const wchar_t* candidate : candidates)
+	{
+		const std::wstring root = exe_dir + candidate;
+		const std::wstring probe = root + L"Data\\Game.config.json";
+		if (GetFileAttributesW(probe.c_str()) == INVALID_FILE_ATTRIBUTES)
+		{
+			continue;
+		}
+
+		if (SetCurrentDirectoryW(root.c_str()) == FALSE)
+		{
+			std::cout << "[ SimpleGame - MoveToAssetRoot ] : cannot move, error " << GetLastError() << "\n";
+			return;
+		}
+
+		std::cout << "[ SimpleGame - MoveToAssetRoot ] : moved to asset root near exe\n";
+		return;
+	}
+
+	std::cout << "[ SimpleGame - MoveToAssetRoot ] : asset root not found near exe\n";
+}
+
 int main()
 {
 	// 파일로 넘기면 버퍼에 갇혀 있다가 강제 종료 때 통째로 날아간다
 	std::cout << std::unitbuf;
+
+	// 로그 · 캐시도 상대 경로라 다른 무엇보다 먼저
+	MoveToAssetRoot();
 
 	// freeglut 때처럼 DPI 비인식. glfwInit 이 인식으로 바꾸기 전에 먼저 정해 둔다
 	SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_UNAWARE);
