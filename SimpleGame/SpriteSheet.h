@@ -5,7 +5,7 @@
 
 class Renderer;
 
-// tools/art/bake.py 가 구운 캐릭터 시트 ( Art/*.png + *.json ). 동작마다 8 방향 프레임이 있다
+// tools/art/bake.py ( 8 방향 ) · bake_mesh.py ( 방향 수는 JSON dirs 길이 ) 가 구운 캐릭터 시트 ( Art/*.png + *.json )
 constexpr int32 SHEET_NONE = -1;
 constexpr int32 SHEET_PLAYER = 0;
 constexpr int32 SHEET_BLIGHTED = 1;
@@ -62,6 +62,7 @@ float GetSheetBodyWidth(int32 sheet);
 
 // 월드 바라보는 방향을 그림 방향으로. 0 = 화면 오른쪽에서 시계 방향으로 8 개
 int32 GetDir8(float world_dir_x, float world_dir_y);
+int32 GetSheetDir(int32 sheet, float world_dir_x, float world_dir_y);	// 그 시트의 방향 수로 ( 플레이어 32 )
 
 // 동작 종류가 셋이라 재료도 셋을 다 받는다 - 한 번 도는 동작은 ratio ( 0 ~ 1 ), 반복은 seconds, 걷기는 걸은 칸 distance
 int32 PickSheetFrame(int32 sheet, int32 anim, int32 dir, float ratio, float seconds, float distance);

@@ -38,8 +38,16 @@ HOOKS = [
 ]
 
 ANVIL_FUNC = NL + 'WorldPos GetAnvilPos()' + NL + '{' + NL + '\treturn g_anvil_pos;' + NL + '}' + NL
-PROJECT_ANCHOR = '    <ClCompile Include="Combat.cpp" />' + CRLF
-PROJECT_LINE = '    <ClCompile Include="AutoTest.cpp" />' + CRLF
+PROJECT_ANCHOR = '    <ClCompile Include="Combat.cpp" />'
+PROJECT_LINE = '    <ClCompile Include="AutoTest.cpp" />'
+
+
+def project_lines(project):
+    # 프로젝트 파일 줄끝을 따라간다. 9a4a8e0 커밋부터 LF 라 CRLF 로 박아 두면 on 이 멈춘다
+    newline = NL
+    if CRLF in project:
+        newline = CRLF
+    return PROJECT_ANCHOR + newline, PROJECT_LINE + newline
 
 
 def read(name):
@@ -70,11 +78,12 @@ def hook_on():
     texts['Scene.cpp'] = scene.rstrip(NL) + NL + ANVIL_FUNC
 
     project = io.open(os.path.join(GAME, 'SimpleGame.vcxproj'), 'rb').read().decode('utf-8-sig')
-    assert project.count(PROJECT_ANCHOR) == 1 and PROJECT_LINE not in project
+    anchor, line = project_lines(project)
+    assert project.count(anchor) == 1 and line not in project
 
     for name, text in texts.items():
         write(name, text)
-    io.open(os.path.join(GAME, 'SimpleGame.vcxproj'), 'wb').write((chr(0xFEFF) + project.replace(PROJECT_ANCHOR, PROJECT_ANCHOR + PROJECT_LINE)).encode('utf-8'))
+    io.open(os.path.join(GAME, 'SimpleGame.vcxproj'), 'wb').write((chr(0xFEFF) + project.replace(anchor, anchor + line)).encode('utf-8'))
     shutil.copyfile(os.path.join(HERE, 'AutoTest.cpp'), os.path.join(GAME, 'AutoTest.cpp'))
     shutil.copyfile(os.path.join(HERE, 'AutoTest.h'), os.path.join(GAME, 'AutoTest.h'))
     print('autotest on')
@@ -99,11 +108,12 @@ def hook_off():
     texts['Scene.cpp'] = scene.replace(ANVIL_FUNC, '')
 
     project = io.open(os.path.join(GAME, 'SimpleGame.vcxproj'), 'rb').read().decode('utf-8-sig')
-    assert project.count(PROJECT_LINE) == 1
+    _, line = project_lines(project)
+    assert project.count(line) == 1
 
     for name, text in texts.items():
         write(name, text)
-    io.open(os.path.join(GAME, 'SimpleGame.vcxproj'), 'wb').write((chr(0xFEFF) + project.replace(PROJECT_LINE, '')).encode('utf-8'))
+    io.open(os.path.join(GAME, 'SimpleGame.vcxproj'), 'wb').write((chr(0xFEFF) + project.replace(line, '')).encode('utf-8'))
     os.remove(os.path.join(GAME, 'AutoTest.cpp'))
     os.remove(os.path.join(GAME, 'AutoTest.h'))
     for path in glob.glob(os.path.join(GAME, 'Logs', 'cap_*.bmp')):

@@ -64,6 +64,7 @@ public:
 	int32 m_npc_hit_window = -1;
 
 	// 연출
+	float m_view_angle = 0.f;	// 그림이 보는 월드 각 ( 라디안 ). 판정 방향( m_face )을 돌아서 따라간다
 	float m_walk_distance = 0.f;
 	float m_idle_timer = 0.f;
 	float m_level_up_glow = 0.f;

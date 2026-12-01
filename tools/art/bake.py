@@ -21,7 +21,8 @@ OUT_DIR = os.path.join(ROOT, 'SimpleGame', 'Art')
 DIR_YAW = [-45.0 + 45.0 * i for i in range(8)]  # 0 = 화면 오른쪽에서 시계 방향. C++ GetDir8 과 같은 순서
 PAD = 1
 
-CHARACTERS = ['player', 'blighted', 'hound', 'devourer', 'gatebreaker', 'npc_hunter', 'npc_raider', 'npc_merchant', 'npc_gatherer', 'npc_warden']
+# 플레이어는 블렌더 메시판( bake_mesh.py, 32 방향 )으로 굽는다. 이름을 직접 주면 옛 덩어리판으로도 굽힌다
+CHARACTERS = ['blighted', 'hound', 'devourer', 'gatebreaker', 'npc_hunter', 'npc_raider', 'npc_merchant', 'npc_gatherer', 'npc_warden']
 
 
 def render_job(job):
@@ -82,13 +83,19 @@ def pack(frames):
 def bake(name, pool):
     begin = time.time()
     module = importlib.import_module(name)
-    width, height, anchor_x, anchor_y = module.CANVAS
     jobs = []
     for anim, (fn, times) in module.ANIMS.items():
         for d in range(8):
             for t in times:
                 jobs.append((name, anim, d, t))
     images = pool.map(render_job, jobs, chunksize=4)
+    unique_count, sheet_shape = write_sheet(name, module, images, OUT_DIR)
+    print(name, 'jobs', len(jobs), 'unique', unique_count, 'sheet', sheet_shape[1], 'x', sheet_shape[0], 'sec', round(time.time() - begin, 1))
+
+
+def write_sheet(name, module, images, out_dir):
+    # images 는 동작 -> 방향 -> 시각 순서. 메시판( bake_mesh.py )도 같은 순서로 넘긴다
+    width, height, anchor_x, anchor_y = module.CANVAS
 
     # 같은 그림은 한 번만 싣는다
     unique = []
@@ -111,9 +118,10 @@ def bake(name, pool):
     phase = getattr(module, 'PHASE_ANIMS', {})
     periods = getattr(module, 'LOOP_PERIOD', {})
     strides = getattr(module, 'LOOP_STRIDE', {})
+    dir_count = getattr(module, 'DIR_COUNT', 8)
     for anim, (fn, times) in module.ANIMS.items():
         dirs = []
-        for d in range(8):
+        for d in range(dir_count):
             dirs.append(job_frame[cursor:cursor + len(times)])
             cursor += len(times)
         entry = dict(mode='once', times=[round(t, 4) for t in times], dirs=dirs)
@@ -134,12 +142,12 @@ def bake(name, pool):
         ox, oy = unique_offsets[i]
         frames.append([int(px), int(py), int(w), int(h), int(ox), int(oy)])
 
-    os.makedirs(OUT_DIR, exist_ok=True)
-    Image.fromarray(sheet, 'RGBA').save(os.path.join(OUT_DIR, name + '.png'), optimize=True)
+    os.makedirs(out_dir, exist_ok=True)
+    Image.fromarray(sheet, 'RGBA').save(os.path.join(out_dir, name + '.png'), optimize=True)
     manifest = dict(name=name, width=int(sheet.shape[1]), height=int(sheet.shape[0]), frames=frames, anims=anims)
-    with open(os.path.join(OUT_DIR, name + '.json'), 'w', encoding='utf-8', newline=chr(10)) as f:
+    with open(os.path.join(out_dir, name + '.json'), 'w', encoding='utf-8', newline=chr(10)) as f:
         json.dump(manifest, f, separators=(',', ':'))
-    print(name, 'jobs', len(jobs), 'unique', len(unique), 'sheet', sheet.shape[1], 'x', sheet.shape[0], 'sec', round(time.time() - begin, 1))
+    return len(unique), sheet.shape
 
 
 def main():

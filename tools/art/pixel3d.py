@@ -240,24 +240,41 @@ def normals(prims, points):
 
 def render(prims, materials, width, height, anchor_x, anchor_y, decals=(), smears=(), smear_colors=None, scale=1.0, outline=True):
     names = list(materials.keys())
-    mats = [materials[n] for n in names]
     prim_mat = np.array([names.index(p.material) for p in prims])
     prim_prio = np.array([p.priority for p in prims])
 
     origins = ray_origins(width, height, anchor_x, anchor_y, SUPER, scale)
     hit, t, index = march(prims, origins)
+    hit_ids = np.nonzero(hit)[0]
+    points = origins[hit_ids] - VIEW[None, :] * t[hit_ids, None]
+    norm = np.zeros_like(points)
+    if hit_ids.size:
+        norm = normals(prims, points)
 
-    total = origins.shape[0]
+    smear_hit = None
+    if smears:
+        origins_1 = ray_origins(width, height, anchor_x, anchor_y, 1, scale)
+        s_hit, _, _ = march(list(smears), origins_1)
+        smear_hit = s_hit.reshape(height, width)
+
+    depth = np.where(hit, t, np.inf)
+    return shade(materials, width, height, anchor_x, anchor_y, depth, hit_ids, prim_mat[index[hit_ids]], prim_prio[index[hit_ids]], points, norm,
+                 decals, smear_hit, smear_colors, scale, outline)
+
+
+def shade(materials, width, height, anchor_x, anchor_y, depth, hit_ids, m_ids, hit_prio, points, norm,
+          decals=(), smear_hit=None, smear_colors=None, scale=1.0, outline=True):
+    # 촘촘히 쏜 광선이 맞힌 결과만 받아 도트로 떨군다. 광선을 누가 쐈는지( 거리 함수 / 블렌더 메시 )는 안 가린다
+    names = list(materials.keys())
+    mats = [materials[n] for n in names]
+
+    total = depth.shape[0]
     key = np.full(total, -1, dtype=int)  # 재질 x 16 + 밝기 단
     prio = np.zeros(total, dtype=int)
-    hit_ids = np.nonzero(hit)[0]
 
     if hit_ids.size:
-        points = origins[hit_ids] - VIEW[None, :] * t[hit_ids, None]
-        norm = normals(prims, points)
         lambert = norm @ LIGHT
         rim = (norm @ VIEW) < 0.35
-        m_ids = prim_mat[index[hit_ids]]
         bands = np.zeros(hit_ids.size, dtype=int)
         for mi, m in enumerate(mats):
             sel = m_ids == mi
@@ -283,11 +300,10 @@ def render(prims, materials, width, height, anchor_x, anchor_y, decals=(), smear
                 b = np.where(spec > 0.985, SPEC_BAND, b)
             bands[sel] = b
         key[hit_ids] = m_ids * 16 + bands
-        prio[hit_ids] = prim_prio[index[hit_ids]]
+        prio[hit_ids] = hit_prio
 
     sw = width * SUPER
     sh = height * SUPER
-    depth = np.where(hit, t, np.inf)
 
     # 칸마다 다수결. 3 x 3 = 9 표 중 4 표 넘게 맞아야 칠하고, 얇은 것은 2 표면 남긴다
     def blocks(a):
@@ -353,10 +369,8 @@ def render(prims, materials, width, height, anchor_x, anchor_y, decals=(), smear
 
     # 잔상. 캐릭터 뒤 빈칸에만 칠한다
     smear_mask = np.zeros((height, width), dtype=bool)
-    if smears:
-        origins_1 = ray_origins(width, height, anchor_x, anchor_y, 1, scale)
-        s_hit, _, _ = march(list(smears), origins_1)
-        smear_mask = s_hit.reshape(height, width) & (out[:, :, 3] == 0)
+    if smear_hit is not None:
+        smear_mask = smear_hit & (out[:, :, 3] == 0)
         if smear_colors is None:
             smear_colors = [(255, 255, 255), (170, 210, 255)]
         for y, x in zip(*np.nonzero(smear_mask)):

@@ -94,7 +94,9 @@ def fit_fixed(frame, size):
 def sheet_frame(sheet_name):
     manifest = json.load(open(os.path.join(OUT_DIR, sheet_name + '.json'), encoding='utf-8'))
     image = np.array(Image.open(os.path.join(OUT_DIR, sheet_name + '.png')).convert('RGBA'))
-    index = manifest['anims']['idle']['dirs'][2][0]
+    # 정면 = 월드 45 도 = 방향 수의 4 분의 1 번째 ( 8 방향이면 2, 플레이어 32 방향이면 8 )
+    dirs = manifest['anims']['idle']['dirs']
+    index = dirs[len(dirs) // 4][0]
     x, y, w, h, ax, ay = manifest['frames'][index]
     frame = image[y:y + h, x:x + w]
     half = max(ax, w - ax)

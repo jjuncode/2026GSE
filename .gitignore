@@ -13,6 +13,8 @@
 *.db 
 /SimpleGame/Cache 
 /SimpleGame/Logs 
+__pycache__/
+*.blend1
 /x64/*/glfw3.dll
 /Debug/glfw3.dll
 /Release/glfw3.dll

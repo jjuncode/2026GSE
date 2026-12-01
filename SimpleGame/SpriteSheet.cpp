@@ -30,7 +30,7 @@ namespace
 	const std::array<const char*, ANIM_SLOT_COUNT> SLOT_NAMES = { "idle", "run", "guard", "guard_walk", "parry", "parry_success", "hit", "stun", "parried", "death", "attack", "work" };
 	const std::array<const char*, VFX_COUNT> VFX_NAMES = { "hit", "crit", "hurt", "parry", "guard", "dust", "slam", "levelup", "heal", "ash", "cut" };
 
-	constexpr int32 DIR_COUNT = 8;
+	constexpr int32 DIR_COUNT = 8;	// 덩어리판( bake.py ) 시트. 메시판은 JSON 의 dirs 길이를 따른다
 	constexpr int32 MODE_ONCE = 0;
 	constexpr int32 MODE_LOOP = 1;
 	constexpr int32 MODE_STRIDE = 2;
@@ -51,12 +51,13 @@ namespace
 		int32 mode = MODE_ONCE;
 		float period = 1.f;
 		std::vector<float> times;	// 0 ~ 1. 이 시각부터 그 프레임
-		std::array<std::vector<int32>, DIR_COUNT> dirs;
+		std::vector<std::vector<int32>> dirs;
 	};
 
 	struct Sheet
 	{
 		GLuint texture = 0;
+		int32 dir_count = DIR_COUNT;
 		std::vector<SheetFrame> frames;
 		std::vector<SheetAnim> anims;
 		std::array<int32, ANIM_SLOT_COUNT> slots = {};
@@ -267,7 +268,9 @@ namespace
 			}
 
 			const Json& dirs = data["dirs"];
-			for (size_t dir = 0; dir < static_cast<size_t>(DIR_COUNT) && dir < dirs.size(); ++dir)
+			sheet.dir_count = static_cast<int32>(dirs.size());
+			anim.dirs.resize(dirs.size());
+			for (size_t dir = 0; dir < dirs.size(); ++dir)
 			{
 				for (const Json& frame : dirs[dir])
 				{
@@ -293,11 +296,12 @@ namespace
 			}
 		}
 
-		// 정면 대기 첫 장의 발 위 높이
+		// 정면 대기 첫 장의 발 위 높이. 정면 = 월드 45 도 = 방향 수의 4 분의 1 번째
 		const int32 idle = sheet.slots[static_cast<size_t>(ANIM_IDLE)];
-		if (idle >= 0)
+		const size_t front_dir = static_cast<size_t>(sheet.dir_count / 4);
+		if (idle >= 0 && front_dir < sheet.anims[static_cast<size_t>(idle)].dirs.size())
 		{
-			const std::vector<int32>& front = sheet.anims[static_cast<size_t>(idle)].dirs[2];
+			const std::vector<int32>& front = sheet.anims[static_cast<size_t>(idle)].dirs[front_dir];
 			if (front.empty() == false)
 			{
 				const SheetFrame& frame = sheet.frames[static_cast<size_t>(front[0])];
@@ -494,6 +498,22 @@ int32 GetDir8(float world_dir_x, float world_dir_y)
 	return ((step % DIR_COUNT) + DIR_COUNT) % DIR_COUNT;
 }
 
+int32 GetSheetDir(int32 sheet, float world_dir_x, float world_dir_y)
+{
+	if (IsValidSheet(sheet) == false)
+	{
+		return GetDir8(world_dir_x, world_dir_y);
+	}
+
+	// 0 번이 월드 -45 도인 건 8 방향과 같고, 칸 폭만 360 / 방향 수
+	const int32 count = std::max(g_sheets[static_cast<size_t>(sheet)].dir_count, 1);
+	const float width = 360.f / static_cast<float>(count);
+	const float degree = std::atan2(world_dir_y, world_dir_x) * 180.f / PI;
+	const int32 step = static_cast<int32>(std::floor((degree + 45.f) / width + 0.5f));
+
+	return ((step % count) + count) % count;
+}
+
 int32 PickSheetFrame(int32 sheet, int32 anim, int32 dir, float ratio, float seconds, float distance)
 {
 	if (IsValidSheet(sheet) == false)
@@ -508,7 +528,13 @@ int32 PickSheetFrame(int32 sheet, int32 anim, int32 dir, float ratio, float seco
 	}
 
 	const SheetAnim& info = data.anims[static_cast<size_t>(anim)];
-	const std::vector<int32>& frames = info.dirs[static_cast<size_t>(((dir % DIR_COUNT) + DIR_COUNT) % DIR_COUNT)];
+	const int32 count = static_cast<int32>(info.dirs.size());
+	if (count == 0)
+	{
+		return -1;
+	}
+
+	const std::vector<int32>& frames = info.dirs[static_cast<size_t>(((dir % count) + count) % count)];
 
 	if (frames.empty())
 	{

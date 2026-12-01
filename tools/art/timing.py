@@ -48,3 +48,17 @@ def phase_to_time(skill_id, t):
     if t <= 0.7:
         return start + (t - 0.4) / 0.3 * (end - start)
     return end + (t - 0.7) / 0.3 * (1.0 - end)
+
+
+def time_to_phase(skill_id, f):
+    # phase_to_time 의 역. 실제 동작 비율 -> 그림 시각 ( 망토를 실제 초 위에서 흔들 때 )
+    windows = skill_windows(skill_id)
+    if not windows:
+        return f
+    start = windows[0][0]
+    end = windows[-1][1]
+    if f <= start:
+        return f / max(start, 1e-9) * 0.4
+    if f <= end:
+        return 0.4 + (f - start) / max(end - start, 1e-9) * 0.3
+    return 0.7 + (f - end) / max(1.0 - end, 1e-9) * 0.3

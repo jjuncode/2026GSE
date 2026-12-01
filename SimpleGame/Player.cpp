@@ -37,6 +37,8 @@ namespace
 	const float LEVEL_UP_VFX_LIFT = 24.f * static_cast<float>(PIXEL_SCALE);	// 빛기둥 밑동이 발에 오게 ( 그림 높이 절반 - 밑동 여백 )
 	const float HEAL_VFX_LIFT = 16.f * static_cast<float>(PIXEL_SCALE);
 	const float SKILL_RANGE_PAD = 0.3f;	// NPC 판정은 몸 반경만큼 넉넉히
+	const float WALK_TURN_SPEED = 900.f * PI / 180.f;	// 걸으며 도는 속도 ( 라디안/초 ). 반 바퀴 0.2 초
+	const float ACTION_TURN_SPEED = 1800.f * PI / 180.f;	// 공격 · 패링 · 대쉬로 돌 때. 반 바퀴 0.1 초라 휘두르기 전에 다 돈다
 
 	Player g_player;
 
@@ -403,10 +405,11 @@ namespace
 			}
 		}
 
+		// 걸을 땐 가는 쪽을 본다. 마우스는 공격 · 패링을 시작할 때와 가드 중에만 본다 ( UpdateGuard )
 		const bool can_walk = g_player.CanMove() && (g_player.m_action == ACTION_NORMAL || g_player.m_action == ACTION_GUARD);
-		if (can_walk)
+		if (can_walk && has_input && g_player.m_action == ACTION_NORMAL)
 		{
-			FaceAim();
+			g_player.Face(g_player.m_move_input_x, g_player.m_move_input_y);
 		}
 
 		if (can_walk == false || has_input == false)
@@ -433,6 +436,37 @@ namespace
 			g_player.m_walk_distance += moved;
 			g_player.m_idle_timer = 0.f;
 		}
+	}
+
+	// 판정 방향은 즉시 바뀌고, 그림은 그쪽으로 돌아서 간다. 시트가 32 방향이라 도는 사이 장이 이어진다
+	void UpdateViewAngle(float delta_seconds)
+	{
+		const float target = GetWorldAngle(g_player.m_face_x, g_player.m_face_y);
+		const float diff = std::remainder(target - g_player.m_view_angle, 2.f * PI);
+
+		float speed = ACTION_TURN_SPEED;
+		if (g_player.m_action == ACTION_NORMAL)
+		{
+			speed = WALK_TURN_SPEED;
+		}
+
+		const float step = speed * delta_seconds;
+		if (std::fabs(diff) <= step)
+		{
+			g_player.m_view_angle = target;
+			return;
+		}
+
+		if (diff > 0.f)
+		{
+			g_player.m_view_angle += step;
+		}
+		else
+		{
+			g_player.m_view_angle -= step;
+		}
+
+		g_player.m_view_angle = std::remainder(g_player.m_view_angle, 2.f * PI);
 	}
 
 	void UpdateDashTrail(float real_seconds)
@@ -462,7 +496,7 @@ namespace
 	void UpdatePose()
 	{
 		const int32 sheet = g_player.m_sheet;
-		const int32 dir = GetDir8(g_player.m_face_x, g_player.m_face_y);
+		const int32 dir = GetSheetDir(sheet, std::cos(g_player.m_view_angle), std::sin(g_player.m_view_angle));
 		const float time = g_player.m_action_time;
 
 		float ratio = 0.f;
@@ -583,6 +617,7 @@ namespace
 		g_player.m_guard.gage = g_player.m_guard.gage_max;
 		g_player.m_guard.recover_delay = 0.f;
 		g_player.m_combo_step = -1;
+		g_player.m_view_angle = GetWorldAngle(g_player.m_face_x, g_player.m_face_y);
 
 		// 쿨은 일부러 안 건드린다 ( 서버 Revive - 죽어도 유지 )
 		std::cout << "[ Player - Respawn ] : back to town\n";
@@ -1215,6 +1250,7 @@ void UpdatePlayer(float world_seconds, float real_seconds)
 	UpdateGuard();
 	UpdateBuffers();
 	UpdateMovement(world_seconds);
+	UpdateViewAngle(world_seconds);
 	UpdateDashTrail(real_seconds);
 	UpdatePose();
 }
